@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky Casino: Social Elite</title>
+    <style>
+        :root { 
+            --felt: #218c74; --rim: #2c3e50; --gold: #f1c40f; --accent: #3498db; 
+            --rare: #55efc4; --super-rare: #81ecec; --legendary: #fab1a0; --mythic: #a29bfe; --exotic: #ff7675;
+        }
+        body { background: #f1f2f6; font-family: 'Segoe UI', sans-serif; margin: 0; overflow: hidden; color: #2f3542; user-select: none; }
+
+        #menu-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.96); display: flex; align-items: center; justify-content: center; z-index: 5000; backdrop-filter: blur(15px); }
+        .menu-panel { text-align: center; width: 600px; background: white; padding: 30px; border-radius: 40px; box-shadow: 0 25px 50px rgba(0,0,0,0.1); display: none; border: 1px solid #eee; }
+        
+        #game-container { perspective: 1500px; height: 100vh; display: flex; align-items: center; justify-content: center; }
+        #table { width: 1100px; height: 600px; background: var(--felt); border: 18px solid var(--rim); border-radius: 500px 500px 180px 180px; transform: rotateX(8deg); position: relative; box-shadow: 0 30px 60px rgba(0,0,0,0.3); }
+
+        .slot { position: absolute; text-align: center; width: 130px; font-weight: bold; color: white; transition: 0.4s; padding: 15px; border-radius: 20px; }
+        .active-turn { background: rgba(255,255,255,0.2); box-shadow: 0 0 25px white; }
+        
+        .bubble { position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%); background: white; color: #333; padding: 8px 12px; border-radius: 12px; font-size: 0.75rem; width: 110px; opacity: 0; transition: 0.4s; border: 1px solid #ddd; z-index: 1000; box-shadow: 0 4px 10px rgba(0,0,0,0.1); pointer-events: none; }
+
+        .chip-container { position: absolute; bottom: 25px; right: 40px; display: flex; gap: 10px; }
+        .chip { 
+            width: 50px; height: 50px; border-radius: 50%; 
+            display: flex; align-items: center; justify-content: center; 
+            font-weight: 900; color: white; cursor: pointer;
+            border: 4px dashed rgba(255,255,255,0.5);
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3), 0 8px 15px rgba(0,0,0,0.2);
+            transition: 0.1s; font-size: 0.8rem;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        .chip:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
+        
+        .c-1 { background: #ecf0f1; color: #2c3e50; border-color: #bdc3c7; }
+        .c-5 { background: #e74c3c; }
+        .c-10 { background: #3498db; }
+        .c-50 { background: #e67e22; }
+        .c-100 { background: #2c3e50; }
+        .c-1k { background: #f1c40f; color: #7f8c8d; border-color: #f39c12; }
+
+        #shop-display { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0; max-height: 380px; overflow-y: auto; }
+        .shop-card { padding: 10px; border-radius: 12px; border: 2px solid #eee; font-size: 0.8rem; transition: 0.2s; }
+        .rarity-rare { border-color: var(--rare); }
+        .rarity-super-rare { border-color: var(--super-rare); background: #f0ffff; }
+        .rarity-legendary { border-color: var(--legendary); background: #fffaf0; }
+        .rarity-mythic { border-color: var(--mythic); background: #f5f0ff; }
+        .rarity-exotic { border-color: var(--exotic); background: #fff0f0; animation: glow 1.5s infinite alternate; }
+        
+        @keyframes glow { from { box-shadow: 0 0 2px var(--exotic); } to { box-shadow: 0 0 10px var(--exotic); } }
+
+        /* SUPER EXOTIC POOP ANIMATION */
+        @keyframes poop-float {
+            0% { transform: translateY(0px) scale(1); filter: drop-shadow(0 0 5px #f1c40f); }
+            50% { transform: translateY(-20px) scale(1.2); filter: drop-shadow(0 0 30px #f1c40f); }
+            100% { transform: translateY(0px) scale(1); filter: drop-shadow(0 0 5px #f1c40f); }
+        }
+        .holy-poop { animation: poop-float 2s infinite ease-in-out; z-index: 100 !important; font-size: 4rem !important; }
+
+        .placed-item { position: absolute; font-size: 2.5rem; cursor: grab; z-index: 10; filter: drop-shadow(2px 4px 5px rgba(0,0,0,0.2)); }
+        
+        .card { width: 35px; height: 50px; background: white; border-radius: 5px; color: #333; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 1px solid #ccc; font-size: 0.9rem; }
+        #dealer-slot { top: 15px; left: 475px; }
+        #player-slot { bottom: 100px; left: 475px; color: var(--gold); }
+
+        #hud { position:fixed; bottom:0; width:100%; background:white; padding:15px; display:flex; justify-content:center; gap:50px; align-items:center; border-top: 1px solid #ddd; z-index: 1000; }
+        #round-lb { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); background: white; border: 4px solid var(--gold); padding: 25px; border-radius: 30px; display: none; z-index: 4500; width: 280px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.3); }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+<div id="menu-overlay">
+    <div id="p-main" class="menu-panel" style="display:block;">
+        <h1>SKY CASINO</h1>
+        <button onclick="closeMenu()" style="width:100%; padding:15px; background:var(--felt); color:white; border-radius:15px; margin-bottom:10px; border:none; cursor:pointer; font-weight:bold;">ENTER TABLE</button>
+        <button onclick="showPanel('p-multi')" style="width:100%; padding:15px; background:var(--accent); color:white; border-radius:15px; margin-bottom:10px; border:none; cursor:pointer; font-weight:bold;">FRIEND ROOMS</button>
+        <button onclick="showPanel('p-shop')" style="width:100%; padding:15px; background:#e67e22; color:white; border-radius:15px; margin-bottom:10px; border:none; cursor:pointer; font-weight:bold;">VIP SHOP</button>
+        <button onclick="showPanel('p-promo')" style="width:100%; padding:15px; background:#8e44ad; color:white; border-radius:15px; border:none; cursor:pointer; font-weight:bold;">REDEEM</button>
+    </div>
+
+    <div id="p-shop" class="menu-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2>VIP SHOP</h2>
+            <span id="shop-timer" style="color:#e67e22; font-weight:bold;">06:00</span>
+        </div>
+        <div id="shop-display"></div>
+        <button onclick="showPanel('p-main')" style="width:100%; padding:10px; border-radius:10px; border:1px solid #ddd; cursor:pointer;">BACK</button>
+    </div>
+
+    <div id="p-multi" class="menu-panel">
+        <h2>ROOMS</h2>
+        <p>Your ID: <b id="room-id">#SKY-8821</b></p>
+        <input type="text" placeholder="Friend ID" style="padding:10px; width:60%; border-radius:10px; border:1px solid #ddd; text-align:center;">
+        <button onclick="closeMenu()" style="background:var(--felt); color:white; padding:10px 20px; border:none; border-radius:10px; margin-top:10px; cursor:pointer;">JOIN</button>
+        <button onclick="showPanel('p-main')" style="display:block; margin:20px auto; border:none; background:none; color:#999; cursor:pointer;">BACK</button>
+    </div>
+
+    <div id="p-promo" class="menu-panel">
+        <h2>REDEEM</h2>
+        <input type="text" id="promo-in" placeholder="CODE" style="width:80%; padding:15px; border-radius:15px; border:1px solid #ddd; text-align:center; font-size:1.2rem; margin-bottom:15px;">
+        <button onclick="redeem()" style="width:100%; padding:15px; background:#27ae60; color:white; border:none; border-radius:15px; font-weight:bold; cursor:pointer;">ACTIVATE</button>
+        <button onclick="showPanel('p-main')" style="margin-top:15px; border:none; background:none; cursor:pointer;">BACK</button>
+    </div>
+</div>
+
+<div id="round-lb">
+    <h3 style="margin-top:0; color:var(--rim);">TABLE RESULTS</h3>
+    <div id="lb-list" style="text-align: left; font-weight: bold; margin-bottom:15px;"></div>
+    <button onclick="document.getElementById('round-lb').style.display='none'" style="width:100%; padding:10px; background:var(--rim); color:white; border:none; border-radius:10px; cursor:pointer;">CONTINUE</button>
+</div>
+
+<div id="game-container">
+    <div id="table">
+        <div id="dealer-slot" class="slot">DEALER<div id="d-hand" style="display:flex; justify-content:center; gap:4px; margin-top:5px;"></div></div>
+        
+        <div id="npc1-slot" class="slot" style="top:150px; left:40px;"><div class="bubble" id="b1"></div>TONY<div id="nh1" style="display:flex; justify-content:center; gap:2px;"></div></div>
+        <div id="npc2-slot" class="slot" style="top:350px; left:80px;"><div class="bubble" id="b2"></div>RICK<div id="nh2" style="display:flex; justify-content:center; gap:2px;"></div></div>
+        
+        <div id="player-slot" class="slot">YOU<br><span id="p-bet-tag">$0</span><div id="p-hand" style="display:flex; justify-content:center; gap:4px; margin-top:5px;"></div></div>
+        
+        <div id="npc3-slot" class="slot" style="top:150px; right:40px;"><div class="bubble" id="b3"></div>SARAH<div id="nh3" style="display:flex; justify-content:center; gap:2px;"></div></div>
+        <div id="npc4-slot" class="slot" style="top:350px; right:80px;"><div class="bubble" id="b4"></div>VINNY<div id="nh4" style="display:flex; justify-content:center; gap:2px;"></div></div>
+
+        <div id="controls" style="position:absolute; bottom:25px; left:40px; display:none; gap:10px;">
+            <button onclick="pAction('hit')" style="background:#ff4757; color:white; padding:12px 25px; border:none; border-radius:10px; cursor:pointer; font-weight:bold;">HIT</button>
+            <button onclick="pAction('stand')" style="background:#2e86de; color:white; padding:12px 25px; border:none; border-radius:10px; cursor:pointer; font-weight:bold;">STAND</button>
+        </div>
+
+        <div class="chip-container">
+            <div class="chip c-1" onclick="bet(1)">1</div>
+            <div class="chip c-5" onclick="bet(5)">5</div>
+            <div class="chip c-10" onclick="bet(10)">10</div>
+            <div class="chip c-50" onclick="bet(50)">50</div>
+            <div class="chip c-100" onclick="bet(100)">100</div>
+            <div class="chip c-1k" onclick="bet(1000)">1K</div>
+        </div>
+
+        <button id="deal-btn" onclick="deal()" style="position:absolute; bottom:30px; left:45%; padding:15px 40px; background:white; border-radius:50px; font-weight:900; border:none; cursor:pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.1);">DEAL</button>
+    </div>
+</div>
+
+<div id="hud">
+    <button onclick="openMenu()" style="border:1px solid #ddd; background:#fff; padding:8px 20px; border-radius:10px; cursor:pointer; font-weight:bold;">MENU</button>
+    <div style="font-weight:900; font-size:1.6rem;">CASH: $<span id="wall">1000</span></div>
+</div>
+
+<script>
+    let wall = parseInt(localStorage.getItem('sky_cash')) || 1000;
+    let usedCodes = JSON.parse(localStorage.getItem('sky_codes')) || [];
+    let tableItems = JSON.parse(localStorage.getItem('sky_items')) || [];
+    
+    let currentBet = 0, playing = false, turnIdx = 0, shopTime = 360;
+    let pHand = [], dHand = [], nHands = [[],[],[],[]];
+
+    const rarities = [
+        {name: "rare", p: 1000, items: ["🍕","🍔","🍹","🥤"]},
+        {name: "super-rare", p: 5000, items: ["🚬","⌚","📱","🕶️"]},
+        {name: "legendary", p: 25000, items: ["💎","🚗","🏍️","🚁"]},
+        {name: "mythic", p: 100000, items: ["🏰","👑","🐲","🦄"]},
+        {name: "exotic", p: 500000, items: ["👽","🛸","🌋"]}
+    ];
+
+    function autosave() {
+        localStorage.setItem('sky_cash', wall);
+        localStorage.setItem('sky_codes', JSON.stringify(usedCodes));
+        localStorage.setItem('sky_items', JSON.stringify(tableItems));
+    }
+
+    setInterval(() => {
+        if(shopTime > 0) shopTime--;
+        else { shopTime = 360; renderShop(); }
+        let m = Math.floor(shopTime/60), s = shopTime%60;
+        document.getElementById('shop-timer').innerText = `${m}:${s<10?'0':''}${s}`;
+    }, 1000);
+
+    function renderShop() {
+        const display = document.getElementById('shop-display');
+        display.innerHTML = "";
+        let itemsToShow = [];
+        for(let i=0; i<10; i++) {
+            let r = rarities[Math.floor(Math.random()*rarities.length)];
+            let e = r.items[Math.floor(Math.random()*r.items.length)];
+            itemsToShow.push({e, rarity: r.name, price: r.p});
+        }
+        itemsToShow.forEach(item => {
+            const card = document.createElement('div');
+            card.className = `shop-card rarity-${item.rarity}`;
+            card.innerHTML = `${item.e}<br><b>$${item.price.toLocaleString()}</b><br><button onclick="buy('${item.e}', ${item.price})">BUY</button>`;
+            display.appendChild(card);
+        });
+    }
+
+    function buy(emoji, price) {
+        if(wall >= price) {
+            wall -= price;
+            tableItems.push({e: emoji, x: 450 + Math.random()*100, y: 250 + Math.random()*100});
+            renderTable(); updateUI(); autosave();
+        } else alert("Too poor!");
+    }
+
+    function renderTable() {
+        document.querySelectorAll('.placed-item').forEach(i => i.remove());
+        tableItems.forEach((item, i) => {
+            const d = document.createElement('div');
+            d.className = 'placed-item'; 
+            
+            // Check for the super exotic poop flag
+            if(item.isPoop) d.classList.add('holy-poop');
+            
+            d.innerText = item.e;
+            d.style.left = item.x+"px"; d.style.top = item.y+"px";
+            d.onmousedown = (e) => {
+                let sX = e.clientX - d.offsetLeft, sY = e.clientY - d.offsetTop;
+                document.onmousemove = (me) => {
+                    item.x = me.clientX - sX; item.y = me.clientY - sY;
+                    d.style.left = item.x+"px"; d.style.top = item.y+"px";
+                };
+                document.onmouseup = () => { document.onmousemove = null; autosave(); };
+            };
+            document.getElementById('table').appendChild(d);
+        });
+    }
+
+    function talk(idx, msg) {
+        const b = document.getElementById(`b${idx+1}`);
+        if(!b) return;
+        b.innerText = msg; b.style.opacity = 1;
+        setTimeout(() => b.style.opacity = 0, 3000);
+    }
+
+    function draw() { return Math.floor(Math.random()*9)+2; }
+    function getScore(h) { return h.reduce((a,b)=>a+b, 0); }
+    
+    function bet(v) { 
+        if(!playing && wall >= v) { 
+            wall -= v; 
+            currentBet += v; 
+            updateUI(); 
+            autosave();
+        } 
+    }
+
+    function deal() {
+        if(currentBet <= 0) return;
+        playing = true;
+        pHand = [draw(), draw()]; dHand = [draw(), draw()];
+        for(let i=0; i<4; i++) nHands[i] = [draw(), draw()];
+        document.getElementById('deal-btn').style.display = 'none';
+        setTimeout(() => talk(0, "Good luck, everyone."), 500);
+        turnIdx = 0; nextTurn();
+    }
+
+    async function nextTurn() {
+        updateUI();
+        const slots = ["npc1-slot", "npc2-slot", "player-slot", "npc3-slot", "npc4-slot"];
+        document.querySelectorAll('.slot').forEach(s => s.classList.remove('active-turn'));
+        if(turnIdx >= slots.length) { dealerLogic(); return; }
+        document.getElementById(slots[turnIdx]).classList.add('active-turn');
+        if(turnIdx !== 2) { 
+            let nIdx = turnIdx < 2 ? turnIdx : turnIdx - 1;
+            await new Promise(r => setTimeout(r, 1800));
+            let s = getScore(nHands[nIdx]);
+            if(s < 17) {
+                talk(nIdx, "Hit me.");
+                nHands[nIdx].push(draw());
+                updateUI();
+            } else { talk(nIdx, "I'm standing."); }
+            turnIdx++; nextTurn();
+        } else { document.getElementById('controls').style.display = 'flex'; }
+    }
+
+    function pAction(type) {
+        if(type === 'hit') { 
+            pHand.push(draw()); updateUI(); 
+            if(getScore(pHand) > 21) pAction('stand');
+        } else { 
+            document.getElementById('controls').style.display = 'none'; 
+            turnIdx++; nextTurn(); 
+        }
+    }
+
+    async function dealerLogic() {
+        playing = false;
+        while(getScore(dHand) < 17) {
+            dHand.push(draw()); updateUI();
+            await new Promise(r => setTimeout(r, 800));
+        }
+        let ds = getScore(dHand);
+        let results = [];
+        const check = (name, hand) => {
+            let s = getScore(hand);
+            let status = (s <= 21 && (ds > 21 || s > ds)) ? "WIN" : (s === ds && s <= 21 ? "PUSH" : "LOSE");
+            return { name, status, color: status === "WIN" ? "#2ecc71" : (status === "PUSH" ? "#f1c40f" : "#e74c3c") };
+        };
+        results.push(check("YOU", pHand));
+        results.push(check("TONY", nHands[0]));
+        results.push(check("RICK", nHands[1]));
+        results.push(check("SARAH", nHands[2]));
+        results.push(check("VINNY", nHands[3]));
+        if(results[0].status === "WIN") wall += currentBet * 2;
+        if(results[0].status === "PUSH") wall += currentBet;
+        document.getElementById('lb-list').innerHTML = results.map(r => `
+            <div style="display:flex; justify-content:space-between; margin:8px 0; border-bottom:1px solid #eee;">
+                <span>${r.name}</span>
+                <span style="color:${r.color}">${r.status}</span>
+            </div>`).join('');
+        document.getElementById('round-lb').style.display = 'block';
+        currentBet = 0; pHand = []; dHand = []; nHands = [[],[],[],[]];
+        document.getElementById('deal-btn').style.display = 'block';
+        updateUI(); autosave();
+    }
+
+    function updateUI() {
+        document.getElementById('wall').innerText = wall.toLocaleString();
+        document.getElementById('p-bet-tag').innerText = `$${currentBet}`;
+        document.getElementById('p-hand').innerHTML = pHand.map(v => `<div class="card">${v}</div>`).join('');
+        document.getElementById('d-hand').innerHTML = dHand.map((v, i) => (i==1 && playing) ? `<div class="card" style="background:#222;"></div>` : `<div class="card">${v}</div>`).join('');
+        for(let i=0; i<4; i++) document.getElementById(`nh${i+1}`).innerHTML = nHands[i].map(v => `<div class="card">${v}</div>`).join('');
+    }
+
+    function redeem() {
+        const val = document.getElementById('promo-in').value.toUpperCase().trim();
+        const codes = { 
+            LUCKY777:7000, SKYHIGH:15000, DRIP:5000, BIGWINNER:25000, 
+            CHIPS:2000, JACKPOT:50000, CASINO2026:10000, RICH:100000,
+            SKYCHAMP: 600000 
+        };
+        
+        if(usedCodes.includes(val)) {
+            alert("This code has already been used!");
+        } else if(codes[val]) { 
+            wall += codes[val]; 
+            usedCodes.push(val); 
+            autosave(); 
+            updateUI(); 
+            alert("Code Success! +$" + codes[val].toLocaleString()); 
+        } else if(val === 'HOLYPOOP') {
+            usedCodes.push(val);
+            tableItems.push({e: "💩", x: 500, y: 200, isPoop: true}); 
+            renderTable();
+            autosave();
+            alert("LEGENDARY REWARD: The Golden Holy Poop has appeared!");
+        } else if(val === 'TAXMAN') { 
+            wall = Math.floor(wall*0.2); 
+            autosave(); 
+            updateUI(); 
+            alert("TAXED!");
+        } else {
+            alert("Invalid Code.");
+        }
+        document.getElementById('promo-in').value = "";
+    }
+
+    function showPanel(id) { document.querySelectorAll('.menu-panel').forEach(p => p.style.display='none'); document.getElementById(id).style.display='block'; if(id==='p-shop') renderShop(); }
+    function openMenu() { document.getElementById('menu-overlay').style.display='flex'; }
+    function closeMenu() { document.getElementById('menu-overlay').style.display='none'; }
+
+    renderTable();
+    updateUI();
+</script>
+</body>
+</html>
